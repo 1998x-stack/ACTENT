@@ -1,0 +1,4 @@
+macOS-27.4-arm64-arm-64bit arm64 3.12.13
+/api/tasks n=30 warm, concurrency=1, nearest-rank p95 ms 11.12
+/api/v1/tasks n=30 warm, concurrency=1, nearest-rank p95 ms 4.89
+/api/v1/planning/recommendations?available_minutes=120 n=30 warm, concurrency=1, nearest-rank p95 ms 13.34

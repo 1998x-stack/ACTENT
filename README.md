@@ -1,136 +1,58 @@
-# CEQTSimple — Eisenhower Matrix Task Manager
+# ACTENT
 
-A full-stack task management tool built on the Eisenhower Matrix (Important/Urgent quadrants). Features LLM-powered task decomposition, time-decay urgency, dark/light themes, and offline-capable progressive web experience.
+Turn intention into action.
 
-## Quick Start
+Local evaluation build. Capture an intention, review actions and dependencies, choose a time budget, focus and reflect. The Chinese web interface uses plain scripts and the FastAPI service. No frontend build or AI account is needed.
 
-### Frontend Only (Zero Dependencies)
-```bash
-# Open index.html in any browser — no server needed
-open index.html
-```
-All data persists in `localStorage`. Works fully offline.
+## Run locally
 
-### Full Stack (Backend + Frontend)
-```bash
-# 1. Install backend dependencies
-cd backend
-python -m venv venv
-source venv/bin/activate  # or venv\Scripts\activate on Windows
-pip install -r requirements.txt
+From the repository root on macOS with uv and Python 3.12:
 
-# 2. Start the backend
-python main.py
-# Server runs at http://localhost:8000
-
-# 3. Open frontend
-open ../index.html
+```sh
+uv venv --python 3.12
+source .venv/bin/activate
+uv pip install -r backend/requirements.lock
+python -m uvicorn --app-dir backend main:app --host 127.0.0.1 --port 8000
 ```
 
-Set `DEEPSEEK_API_KEY` environment variable (optional) to enable LLM polish features.
+Open [ACTENT](http://127.0.0.1:8000/) and register a local test account. Visit [/api/health](http://127.0.0.1:8000/api/health) or [/docs](http://127.0.0.1:8000/docs) for API details. Keep the same origin for browser preferences. Registration is open. Keep the service on loopback. Do not serve the repository with a general static file server.
 
-## Features
+The previous database path is still `data/ceqt.db`. For a disposable trial, run the following **before** starting the server.
 
-| Feature | Description |
-|---|---|
-| **Eisenhower Matrix** | 12 urgency levels × 7 importance levels on an interactive grid |
-| **Drag & Drop** | Reposition tasks on the matrix, urgency/importance update automatically |
-| **Time-Decay Refresh** | Tasks with deadlines auto-adjust urgency as time passes |
-| **LLM Polish (✨)** | DeepSeek API decomposes tasks into atomic subtasks with metadata |
-| **Subtasks** | Checklist per task with progress rings on matrix dots |
-| **Search & Filter** | Real-time search across titles, descriptions, and notes; category filters |
-| **Multiple Views** | Matrix view, List view (sortable table), Profile view (stats + charts) |
-| **Dark/Light Theme** | System-persisted theme toggle |
-| **User Accounts** | Email + password registration, JWT authentication (backend mode) |
-| **Offline Fallback** | Frontend works fully offline with `localStorage` when backend is unavailable |
-| **Reminders** | Browser notifications with auto-computed reminder time (deadline - 30min) |
-| **Keyboard Shortcuts** | Full keyboard navigation: `Ctrl+N` new task, `Ctrl+K` search, `1/2/3` views, `?` help |
-
-## Architecture
-
-```
-CEQTSimple/
-├── index.html          # HTML shell (zero-build)
-├── styles.css          # Dark/light theme, responsive
-├── app.js              # UI logic: matrix, modals, views, Chart.js
-├── data.js             # State management + API client + offline fallback
-├── favicon.ico
-├── backend/
-│   ├── main.py         # FastAPI app factory (lifespan, CORS, health)
-│   ├── config.py       # pydantic-settings (env vars)
-│   ├── requirements.txt
-│   ├── database/
-│   │   └── sqlite.py   # SQLite connection, schema (users, tasks, subtasks)
-│   ├── routers/
-│   │   ├── auth.py     # Register, login, JWT, bcrypt
-│   │   ├── tasks.py    # Task CRUD, time-decay refresh, migration
-│   │   ├── polish.py   # DeepSeek LLM polish endpoint
-│   │   └── config.py   # API key + model management
-│   ├── audit/
-│   │   └── jsonl_writer.py  # Append-only JSONL audit logs
-│   ├── logging_config/
-│   │   └── loguru_setup.py  # loguru: console + rotating file + JSONL
-│   └── plugins/
-│       ├── base.py     # AbstractPlugin ABC
-│       └── registry.py # PluginRegistry (factory pattern)
-└── data/               # Runtime data (gitignored)
-    ├── ceqt.db         # SQLite database
-    ├── audit/          # JSONL audit files
-    └── logs/           # Loguru log files
+```sh
+trial=$(mktemp -d)
+export DATABASE_PATH="$trial/trial.db" AUDIT_DIR="$trial/audit" LOG_DIR="$trial/logs"
 ```
 
-## Tech Stack
+The service uses a private key file beside the database when JWT_SECRET is unset. If using an existing configured key, provide the same environment variable, minimum 32 bytes. Do not publish keys, exports or database files. AI is optional. Set both DEEPSEEK_API_KEY and DEEPSEEK_DEFAULT_MODEL on a trusted local server only. A configured provider is shared by registered accounts and can incur costs. No real provider is used by tests. The browser stores a bearer token and local appearance/capacity preferences. Logout clears browser credentials. It does not revoke a copied token.
 
-| Layer | Technology |
-|---|---|
-| **Frontend** | HTML5, CSS3 (custom properties), vanilla JavaScript |
-| **Charts** | Chart.js 4.x (CDN) |
-| **Backend** | Python 3.10+, FastAPI, uvicorn |
-| **Database** | SQLite (WAL mode, foreign keys) |
-| **Audit** | JSONL (append-only, thread-safe) |
-| **Auth** | bcrypt + JWT (HS256, 7-day expiry) |
-| **LLM** | DeepSeek API (deepseek-v4-flash / v4-pro) |
-| **Logging** | loguru (console + rotating file + structured JSONL) |
+## Compatibility and recovery
 
-## Data Model
+Opening `index.html` directly provides a legacy workspace export tool. Use the original browser profile and file location. It reads the explicitly named tasks_* array with currentWorkspace or currentUser as a name hint. Import one JSON file at a time under 设置. Confirm the workspace and recipient account. Original browser keys remain untouched. Imported IDs map to new UUIDs by owner, workspace and original ID. Repeat imports skip known IDs. A server export is for inspection and portability, not a workspace import or a full backup.
 
-```js
-{
-  id: string,              // UUID
-  title: string,
-  description: string,
-  category: "work" | "personal" | "study" | "health" | "family" | "other",
-  importance: 1–7,         // 7 = highest
-  urgency: 0–12,           // 0=1年 … 12=15min
-  deadline: ISO datetime,  // drives time-decay
-  subtasks: [{id, text, done, sort_order}],
-  notes: string,
-  reminder_at: ISO datetime,  // auto: deadline - 30min
-  created_at, updated_at, completed, completed_at
-}
+For an existing database, make a consistent snapshot first. Run only with your own local database. Startup also takes a snapshot before upgrading a recognized older schema. Migrations are additive. Use a fresh destination for every command.
+
+```sh
+python backend/database/snapshot.py data/ceqt.db data/pre-actent.db
+# Stop the server before switching files. Keep the upgraded database intact.
+python backend/database/snapshot.py data/pre-actent.db data/restored.db
+export DATABASE_PATH="$PWD/data/restored.db"
 ```
 
-## API Endpoints
+For rollback, use the pre-upgrade code with the restored database in a separate checkout. Avoid opening the old automatic browser importer with real data. Keep snapshots private. Switching key files requires login again.
 
-| Method | Path | Description |
-|---|---|---|
-| `POST` | `/api/auth/register` | Register (email + password ≥ 6 chars) |
-| `POST` | `/api/auth/login` | Login, returns JWT |
-| `GET` | `/api/auth/me` | Validate token, return user |
-| `GET` | `/api/tasks` | List tasks (?category=&completed=) |
-| `POST` | `/api/tasks` | Create task |
-| `GET` | `/api/tasks/{id}` | Get task |
-| `PUT` | `/api/tasks/{id}` | Update task |
-| `DELETE` | `/api/tasks/{id}` | Delete task |
-| `POST` | `/api/tasks/{id}/complete` | Mark complete |
-| `POST` | `/api/tasks/refresh` | Recalculate urgencies (time-decay) |
-| `POST` | `/api/tasks/migrate` | Import localStorage tasks |
-| `POST` | `/api/polish` | LLM task decomposition (DeepSeek) |
-| `POST` | `/api/config/apikey` | Set DeepSeek API key |
-| `POST` | `/api/config/test-connection` | Test API key |
-| `POST` | `/api/config/model` | Set model (v4-flash / v4-pro) |
-| `GET` | `/api/config/apikey-status` | Check API key status |
-| `GET` | `/api/health` | Health check |
+## Verification
+
+```sh
+uv pip install -r tests/requirements.txt
+python -m unittest discover -s tests -v
+python tests/legacy_restore.py
+python tests/run_browser.py
+python tests/benchmark.py
+(cd docs/ACTENT_V2 && python -m unittest discover -s tests -v)
+```
+
+The browser runner uses an installed Chrome on macOS, a temporary database and a loopback port. It refreshes screenshots in docs/evidence. The last command exercises only the supplied examples. See [status and remaining gates](docs/IMPLEMENTATION_STATUS.md) and [中文指南](USER_GUIDE.md).
 
 ## Keyboard Shortcuts
 
@@ -147,11 +69,11 @@ CEQTSimple/
 
 ## Constraints
 
-- **No build step** for frontend. Open `index.html` directly.
+- **No build step** for frontend. Use the same-origin server.
 - **No framework** on frontend. Vanilla JS with `window.CEQT` namespace.
 - **No ES modules**. Plain `<script>` tags, dependency order: `data.js` → `app.js`.
-- **Backend requires Python 3.10+**. Uses `pip` for dependencies.
-- **Chart.js from CDN**. Version pinned in `index.html` `<script>` tag.
+- **Tested backend** with CPython 3.12 on macOS.
+- **Chart.js from CDN**. Version 4.4.0 is loaded on demand in app.js. Counts remain readable without the CDN.
 
 ## License
 

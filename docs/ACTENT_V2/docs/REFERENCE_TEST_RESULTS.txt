@@ -1,0 +1,11 @@
+test_calibration (test_reference.TestReference.test_calibration) ... ok
+test_capacity (test_reference.TestReference.test_capacity) ... ok
+test_grid (test_reference.TestReference.test_grid) ... ok
+test_invalid (test_reference.TestReference.test_invalid) ... ok
+test_risk (test_reference.TestReference.test_risk) ... ok
+test_zero (test_reference.TestReference.test_zero) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.001s
+
+OK

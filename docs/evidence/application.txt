@@ -1,0 +1,30 @@
+test_backup (test_app.Application.test_backup) ... ok
+test_cors (test_app.Application.test_cors) ... ok
+test_globals (test_app.Application.test_globals) ... ok
+test_isolation (test_app.Application.test_isolation) ... ok
+test_legacy_time (test_app.Application.test_legacy_time) ... ok
+test_login_and_restart (test_app.Application.test_login_and_restart) ...
+ok
+test_migration (test_app.Application.test_migration) ... ok
+test_naive (test_app.Application.test_naive) ... ok
+test_nullable (test_app.Application.test_nullable) ... ok
+test_queries (test_app.Application.test_queries) ... ok
+test_restore (test_app.Application.test_restore) ... ok
+test_retry (test_app.Application.test_retry) ... ok
+test_subtasks (test_app.Application.test_subtasks) ... ok
+test_thresholds (test_app.Application.test_thresholds) ... ok
+test_action_plan (test_planning.Planning.test_action_plan) ... ok
+test_calibration (test_planning.Planning.test_calibration) ... ok
+test_clear_logs (test_planning.Planning.test_clear_logs) ... ok
+test_cycle (test_planning.Planning.test_cycle) ... ok
+test_focus (test_planning.Planning.test_focus) ... ok
+test_history_removal (test_planning.Planning.test_history_removal) ... ok
+test_pagination (test_planning.Planning.test_pagination) ... ok
+test_partial (test_planning.Planning.test_partial) ... ok
+test_plan (test_planning.Planning.test_plan) ... ok
+test_provider (test_planning.Planning.test_provider) ... ok
+test_reject (test_planning.Planning.test_reject) ... ok
+test_separate_urgency (test_planning.Planning.test_separate_urgency) ... ok
+test_version_dependency (test_planning.Planning.test_version_dependency) ... ok
+Ran 27 tests in 1.695s
+OK

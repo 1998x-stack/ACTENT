@@ -5,6 +5,7 @@
   'use strict';
 
   const API_BASE = '';
+  let session = 0;
   let authToken = localStorage.getItem('ceqt_token');
   let userEmail = localStorage.getItem('ceqt_email') || '';
 
@@ -23,6 +24,13 @@
 
   // === API Helpers ===
   async function apiFetch(path, options = {}) {
+    const active = session;
+    const ensureCurrent = () => {
+      if (active !== session || authToken !== localStorage.getItem('ceqt_token')) {
+        throw new Error('账号已切换，已忽略旧响应');
+      }
+    };
+    ensureCurrent();
     let res;
     try {
       res = await fetch(API_BASE + path, {
@@ -37,18 +45,23 @@
     } catch {
       throw new Error('连接中断，未确认保存。请检查网络后重试。');
     }
+    ensureCurrent();
     if (!res.ok) {
       if (res.status === 401 && !['/api/auth/login','/api/auth/register'].includes(path)) {
         logout();
         throw new Error('登录已过期，请重新登录');
       }
       const error = await res.json().catch(() => ({}));
-      throw new Error(typeof error.detail === 'string' ? error.detail : '请检查输入内容');
+      ensureCurrent();
+      throw Object.assign(new Error(typeof error.detail === 'string' ? error.detail : '请检查输入内容'),{status:res.status});
     }
-    return res.json();
+    const result = await res.json();
+    ensureCurrent();
+    return result;
   }
 
   function logout() {
+    session++;
     localStorage.removeItem('ceqt_token');
     localStorage.removeItem('ceqt_email');
     authToken = null;
@@ -89,32 +102,23 @@
   }
 
   // === Auth ===
-  async function login(email, password) {
-    const res = await apiFetch('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
+  async function authenticate(action, email, password) {
+    const attempt = ++session;
+    const res = await apiFetch('/api/auth/' + action, {
+      method:'POST', body:JSON.stringify({email,password}),
     });
+    if (attempt !== session) throw new Error('登录请求已更新');
+    state.tasks = [];
     authToken = res.token;
-    userEmail = res.user.email;
-    state.userEmail = userEmail;
-    localStorage.setItem('ceqt_token', authToken);
-    localStorage.setItem('ceqt_email', userEmail);
-    await loadTasks();
+    state.userEmail = userEmail = res.user.email;
+    localStorage.setItem('ceqt_token',authToken);
+    localStorage.setItem('ceqt_email',userEmail);
+    if (action === 'login') await loadTasks();
     return res;
   }
 
-  async function register(email, password) {
-    const res = await apiFetch('/api/auth/register', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
-    authToken = res.token;
-    userEmail = res.user.email;
-    state.userEmail = userEmail;
-    localStorage.setItem('ceqt_token', authToken);
-    localStorage.setItem('ceqt_email', userEmail);
-    return res;
-  }
+  const login = (email,password) => authenticate('login',email,password);
+  const register = (email,password) => authenticate('register',email,password);
 
   async function checkAuth() {
     if (!authToken) return false;

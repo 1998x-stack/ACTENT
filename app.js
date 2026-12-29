@@ -118,10 +118,19 @@
       document.getElementById('registerForm').style.display = btn.dataset.tab === 'register' ? 'block' : 'none';
     });
 
-    dom.loginBtn.addEventListener('click', handleLogin);
-    dom.registerBtn.addEventListener('click', handleRegister);
-    dom.loginPassword.addEventListener('keydown', function(e) { if (!e.isComposing && e.key === 'Enter') handleLogin(); });
-    dom.registerPassword.addEventListener('keydown', function(e) { if (!e.isComposing && e.key === 'Enter') handleRegister(); });
+    async function submit(handler) {
+      if (dom.authModal.inert) return;
+      dom.authModal.inert = true;
+      try { await handler(); }
+      finally { dom.authModal.inert = false; }
+    }
+    for (const [button,password,handler] of [[dom.loginBtn,dom.loginPassword,handleLogin],
+        [dom.registerBtn,dom.registerPassword,handleRegister]]) {
+      button.addEventListener('click',()=>submit(handler));
+      password.addEventListener('keydown', e=>{
+        if (!e.isComposing && e.key==='Enter') submit(handler);
+      });
+    }
   }
 
   async function handleLogin() {
@@ -902,7 +911,9 @@
       if (!$('#charts')) {
         const script = document.createElement('script');
         script.id = 'charts';
-        script.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';
+        script.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js';
+        script.crossOrigin = 'anonymous';
+        script.integrity = 'sha384-FcQlsUOd0TJjROrBxhJdUhXTUgNJQxTMcxZe6nHbaEfFL1zjQ+bq/uRoBQxb0KMo';
         script.onload = renderCategoryChart;
         document.head.append(script);
       }
@@ -1064,8 +1075,16 @@
     tickFocus();
   }
 
-  let focusKey, pendingBody;
+  let focusKey, pendingBody, focusRead, focusBusy = false;
   async function changeFocus(task, status) {
+    if (focusBusy) return;
+    focusBusy = true;
+    await focusRead;
+    if (task && focus) {
+      focusBusy = false;
+      C.setView('focus');
+      return;
+    }
     const path = '/api/v1/focus/sessions' + (task?'':'/'+focus.id+'/transition');
     const body = JSON.stringify(task?{task_id:task.id}:{status,note:$('#resumeNote').value});
     if (pendingBody!==path+body) focusKey = crypto.randomUUID();
@@ -1084,11 +1103,11 @@
     } catch (e) {
       if (task) alert(e.message);
       else $('#focusError').textContent = e.message;
-    } finally { $('#session').inert=false; }
+    } finally { focusBusy=false; $('#session').inert=false; }
   }
 
   function setupFocus() {
-    C.apiFetch('/api/v1/focus/sessions/current').then(displayFocus).catch(e=>$('#focusError').textContent=e.message);
+    focusRead = C.apiFetch('/api/v1/focus/sessions/current').then(displayFocus).catch(e=>$('#focusError').textContent=e.message);
     setInterval(tickFocus,1000);
     $('#pause').onclick=()=>changeFocus(null,focus.status==='active'?'paused':'active');
     $('#finish').onclick=()=>changeFocus(null,'completed');
@@ -1217,8 +1236,20 @@
   }
 
   function setupPlanning() {
-    const day = new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
-    $('#date').textContent = day;
+    let day;
+    function syncDay() {
+      const now = new Date();
+      if (day===now.toDateString()) return;
+      day = now.toDateString();
+      $('#date').textContent = now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
+      $('#capacity').value = C.preference('capacity'+day) ?? '';
+      ignored.clear();
+      expanded = false;
+      if (C.state.activeView==='today' && !dom.mainContainer.hidden) renderToday();
+    }
+    syncDay();
+    setInterval(syncDay,60000);
+    document.addEventListener('visibilitychange',()=>{ if (!document.hidden) syncDay(); });
     $('#identity').textContent = C.state.userEmail;
     $('#settings').onclick = () => $('#preferences').showModal();
     $('#closeSettings').onclick = () => $('#preferences').close();
@@ -1235,11 +1266,10 @@
     };
     for (const name of ['capacity','buffer']) {
       const field = $('#'+name);
-      const pref = name==='capacity' ? name+new Date().toDateString() : name;
-      field.value = C.preference(pref) ?? field.value;
+      if (name==='buffer') field.value = C.preference(name) ?? field.value;
       field.onchange = () => {
         if (!field.reportValidity()) return;
-        C.preference(pref,field.value);
+        C.preference(name==='capacity' ? name+day : name,field.value);
         renderToday();
       };
     }
@@ -1312,7 +1342,12 @@
       $('#review').hidden=false;
     });
     bind('#reject',async()=>{
-      await post('proposals/'+proposal.id+'/reject');
+      try { await post('proposals/'+proposal.id+'/reject'); }
+      catch (e) {
+        if (e.status!==409) throw e;
+        $('#planError').textContent = '原预览已失效或已处理。草稿已保留，请核对现有任务后再生成。';
+        await C.loadTasks().catch(()=>{});
+      }
       $('#editor').hidden=false;
       $('#review').hidden=true;
     });

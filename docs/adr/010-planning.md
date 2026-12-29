@@ -1,0 +1,7 @@
+# 010 · Incremental planning and execution · 2026-12-29
+
+Accepted for local evaluation. Keep legacy task IDs and completed flags. Instead of rebuilding tasks, attach optional action_details with version increments on task updates. Add new-only proposals whose local IDs cannot reference existing tasks. Empty base_versions is valid only for this mode. Existing graph edits use a separate owner-checked endpoint and a serialized write transaction. Application and retry response commit together. Receipts persist until a retention policy is implemented. This increases storage and retains historic data. AI returns a validated editable draft before preview. Unknown priority maps to the disclosed matrix center on acceptance.
+
+Execution uses a partial unique SQLite index, server timestamps and a monotonic display. Only completed sessions count toward effort. Reopening a task does not delete history. The bridge lacks full event history and cross-device synchronization. Each connection belongs to one request even if FastAPI moves it across workers. Never share a live connection between requests. Restore with the same snapshot procedure as ADR 001–009.
+
+Design sources reviewed include [Apple Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode) and [WWDC25 design foundations](https://developer.apple.com/videos/play/wwdc2025/359/). Use independent semantic color sets, direct navigation, visible actions, fixed text geometry, CSS reduced motion and noninteractive decorative dots. No native materials or bundled Apple assets.
