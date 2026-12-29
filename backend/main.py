@@ -46,7 +46,7 @@ async def lifespan(app: FastAPI):
     await plugin_registry.activate_all(app)
     
     log_system_event("INFO", "Backend started")
-    logger.info("Backend ready on http://{}:{}", settings.host, settings.port)
+    logger.info("ACTENT ready")
     
     yield
     
@@ -91,6 +91,13 @@ def create_app() -> FastAPI:
 
     from routers.focus import router as focus_router
     app.include_router(focus_router)
+
+    @app.middleware("http")
+    async def private_responses(request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "private, no-store"
+        return response
 
     # Auth router
     from routers.auth import router as auth_router

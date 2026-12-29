@@ -33,7 +33,7 @@ def init_schema():
     try:
         if conn.execute("SELECT 1 FROM sqlite_master WHERE name='tasks'").fetchone() and (not conn.execute(
                 "SELECT 1 FROM sqlite_master WHERE name='actent_migrations'").fetchone() or not conn.execute(
-                'SELECT 1 FROM actent_migrations WHERE version=4').fetchone()):
+                'SELECT 1 FROM actent_migrations WHERE version=5').fetchone()):
             from database.snapshot import snapshot
             snapshot(settings.database_path, settings.database_path + ".before-actent-" + uuid.uuid4().hex)
         conn.executescript("""
@@ -134,3 +134,13 @@ def install_planning(conn):
         if name not in columns:
             conn.execute(f"ALTER TABLE action_details ADD COLUMN {name} {kind}")
     conn.execute("INSERT OR IGNORE INTO actent_migrations VALUES(4)")
+
+    if not conn.execute("SELECT 1 FROM actent_migrations WHERE version=5").fetchone():
+        conn.execute("""INSERT OR IGNORE INTO action_details(task_id,owner_id)
+                        SELECT id,user_id FROM tasks""")
+        conn.execute("""UPDATE action_details SET
+                        manual_urgency=COALESCE(manual_urgency,(SELECT urgency FROM tasks WHERE id=task_id)),
+                        urgency_mode=COALESCE(urgency_mode,CASE WHEN
+                        (SELECT deadline FROM tasks WHERE id=task_id) IS NULL THEN 'manual' ELSE 'auto' END)
+                        WHERE manual_urgency IS NULL OR urgency_mode IS NULL""")
+        conn.execute("INSERT INTO actent_migrations VALUES(5)")

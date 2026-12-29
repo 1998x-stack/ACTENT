@@ -159,14 +159,15 @@ def apply(pid:str,body:Selection,key:str=key_header,user=Depends(get_current_use
         ids = {a.local_id:uuid.uuid4().hex for a in actions}
         for a in actions:
             tid = ids[a.local_id]
+            urgency = a.urgency if a.urgency is not None else 6
             db.execute("""INSERT INTO tasks(id,user_id,title,importance,urgency,created_at,updated_at)
                           VALUES(?,?,?,?,?,?,?)""",(tid,user.id,a.title,a.importance or 4,
-                          a.urgency if a.urgency is not None else 6,now,now))
+                          urgency,now,now))
             cue = a.if_then
             db.execute("""INSERT INTO action_details(task_id,owner_id,intention_id,estimated_minutes,
-                       next_action,acceptance_criteria,cue,response,obstacle,coping_plan,alternative)
-                       VALUES(?,?,?,?,?,?,?,?,?,?,?)""",(tid,user.id,goal,a.estimated_minutes,a.next_action,
-                       a.acceptance_criteria,cue and cue.cue,cue and cue.response,a.obstacle,a.coping_plan,a.alternative))
+                       next_action,acceptance_criteria,cue,response,obstacle,coping_plan,alternative,manual_urgency,urgency_mode)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'manual')""",(tid,user.id,goal,a.estimated_minutes,a.next_action,
+                       a.acceptance_criteria,cue and cue.cue,cue and cue.response,a.obstacle,a.coping_plan,a.alternative,urgency))
         for a in actions:
             db.executemany("INSERT INTO dependencies VALUES(?,?,?)",
                            [(user.id,ids[a.local_id],ids[d]) for d in a.depends_on])

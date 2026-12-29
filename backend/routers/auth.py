@@ -84,10 +84,12 @@ def register(body: RegisterRequest, db=Depends(get_db)):
     now = datetime.now(timezone.utc).isoformat()
     password_hash = _hash_password(body.password)
     
-    db.execute(
-        "INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+    inserted = db.execute(
+        "INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING",
         (user_id, body.email, password_hash, now, now),
     )
+    if inserted.rowcount != 1:
+        raise HTTPException(409, "该邮箱已注册")
     db.commit()
     
     token = _create_token(user_id, body.email)

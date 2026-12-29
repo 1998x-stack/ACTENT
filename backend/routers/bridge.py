@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 import jwt
+from pydantic import BaseModel, Field
 
 from config import settings
 from routers import tasks
@@ -51,10 +52,14 @@ router.add_api_route('/tasks/{task_id}',tasks.get_task,methods=['GET'],response_
 router.add_api_route('/tasks/{task_id}',tasks.delete_task,methods=['DELETE'])
 
 
-class ActionPlan(tasks.ActionFields):
-    version: int = tasks.Field(ge=1)
-    cue: str = tasks.Field(min_length=1,max_length=2000)
-    response: str = tasks.Field(min_length=1,max_length=2000)
+class ActionPlan(BaseModel):
+    model_config = {"extra":"forbid", "str_strip_whitespace":True}
+    obstacle: str | None = Field(None,max_length=2000)
+    coping_plan: str | None = Field(None,max_length=2000)
+    alternative: str | None = Field(None,max_length=2000)
+    version: int = Field(ge=1)
+    cue: str = Field(min_length=1,max_length=2000)
+    response: str = Field(min_length=1,max_length=2000)
 
 
 PLAN_KEYS = ('cue','response','obstacle','coping_plan','alternative')
@@ -71,8 +76,8 @@ def read_plan(task_id:str,user=Depends(get_current_user),db=Depends(get_db)):
 @router.put('/tasks/{task_id}/action-plan')
 def put_plan(task_id:str,body:ActionPlan,user=Depends(get_current_user),db=Depends(get_db)):
     fields={k:getattr(body,k) for k in PLAN_KEYS}
-    tasks.update_task(task_id,tasks.TaskUpdate(version=body.version,**fields),user,db)
-    return read_plan(task_id,user,db)
+    updated = tasks.update_task(task_id,tasks.TaskUpdate(version=body.version,**fields),user,db)
+    return {k:updated['details'][k] for k in (*PLAN_KEYS,'version')}
 
 
 @router.delete('/tasks/{task_id}/action-plan')

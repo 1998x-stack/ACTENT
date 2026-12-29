@@ -158,3 +158,31 @@ class Application(unittest.TestCase):
         db.close()
         self.assertEqual(self.c.post('/api/tasks/refresh').status_code,200)
         self.assertEqual(self.c.get(self.url).json()['deadline'],'2021-01-01T10:00')
+
+    def test_migrated_task_revision(self):
+        body = [dict(id='v', title='版本测试', urgency=0)]
+        self.c.post('/api/tasks/migrate?workspace=revision', json=body)
+        task = next(t for t in self.c.get(self.tasks).json() if t['title']=='版本测试')
+        self.assertEqual(task['details']['manual_urgency'], 0)
+        self.c.post(self.tasks+'/'+task['id']+'/complete')
+        response = self.c.patch('/api/v1/tasks/'+task['id'],json={'version':1,'title':'stale'})
+        self.assertEqual(response.status_code,409)
+
+    def test_private_cache_and_auto_fallback(self):
+        self.assertIn('no-store',self.c.get(self.tasks).headers.get('cache-control',''))
+        updated = self.c.put(self.url,json={'urgency_mode':'auto','urgency':3}).json()
+        self.assertEqual(updated['details']['manual_urgency'],3)
+        self.assertEqual(self.c.put(self.url,json={'deadline':None}).json()['urgency'],3)
+
+    def test_registration_race(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from unittest.mock import patch
+        gate = Barrier(2)
+        def hashed(_):
+            gate.wait(timeout=5)
+            return 'fixture'
+        def register(_):
+            return self.c.post('/api/auth/register',json=dict(email='race@example.org',password='fixture')).status_code
+        with patch('routers.auth._hash_password',side_effect=hashed), ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sorted(pool.map(register,range(2))),[200,409])

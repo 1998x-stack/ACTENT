@@ -90,7 +90,7 @@ def resolve_urgency(db, owner, row, fields):
     if manual is None:
         manual = row['urgency']
     mode = fields.get('urgency_mode') or previous['urgency_mode'] or ('auto' if row['deadline'] else 'manual')
-    if 'urgency' in fields and (mode == 'manual' or previous['manual_urgency'] is None):
+    if 'urgency' in fields:
         manual = fields['urgency']
     computed = calc_urgency(fields.get('deadline',row['deadline']))
     db.execute("""UPDATE action_details SET manual_urgency=?,computed_urgency=?,urgency_mode=?
@@ -284,13 +284,9 @@ def update_task(task_id: str, body: TaskUpdate, user=Depends(get_current_user), 
         updates["updated_at"] = datetime.now(timezone.utc).isoformat()
         set_clause = ", ".join(f"{k} = ?" for k in updates)
         db.execute(f"UPDATE tasks SET {set_clause} WHERE id = ?", list(updates.values()) + [task_id])
-        db.commit()
-    row = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
-    t = _row_to_task(row)
-    detail = db.execute("SELECT a.*,i.title AS goal_title FROM action_details a LEFT JOIN intentions i ON i.id=a.intention_id AND i.owner_id=a.owner_id WHERE a.task_id=? AND a.owner_id=?",(task_id,user.id)).fetchone()
-    t["details"] = dict(detail) if detail else None
-    t["subtasks"] = _load_subtasks(db, task_id)
-    return t
+    result = get_task(task_id, user, db)
+    db.commit()
+    return result
 
 
 def ensure_idle(db,owner,tid):
@@ -379,6 +375,9 @@ def migrate_tasks(body: list[LegacyTask], workspace: str, user=Depends(get_curre
                     created_at,updated_at,completed,completed_at,notes,reminder_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                    (task_id,user.id,t.title,t.description,t.category,t.importance,t.urgency,t.deadline,
                     t.createdAt or now,t.updatedAt or now,t.completed,t.completedAt,t.notes,t.reminderAt))
+        db.execute("""INSERT INTO action_details(task_id,owner_id,manual_urgency,computed_urgency,urgency_mode)
+                      VALUES(?,?,?,?,?)""", (task_id,user.id,t.urgency,calc_urgency(t.deadline),
+                                              'auto' if t.deadline else 'manual'))
         for st in t.subtasks:
             db.execute("INSERT INTO subtasks VALUES (?,?,?,?,?)",(uuid.uuid4().hex,task_id,st.text,st.done,st.sort_order))
         migrated += 1
