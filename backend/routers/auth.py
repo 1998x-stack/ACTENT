@@ -55,7 +55,7 @@ def _create_token(user_id: str, email: str) -> str:
 
 def _decode_token(token: str) -> dict:
     try:
-        return jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+        return jwt.decode(token, settings.jwt_secret, algorithms=["HS256"], options={"require":["exp","sub"]})
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError:
@@ -68,6 +68,8 @@ def _decode_token(token: str) -> dict:
 def register(body: RegisterRequest, db=Depends(get_db)):
     t0 = time.time()
     
+    if len(body.password.encode()) > 72:
+        raise HTTPException(422, "密码不能超过72字节")
     if len(body.password) < 6:
         raise HTTPException(status_code=422, detail="密码长度至少6位")
     
@@ -90,7 +92,7 @@ def register(body: RegisterRequest, db=Depends(get_db)):
     
     token = _create_token(user_id, body.email)
     
-    logger.info(f"User registered: {body.email}")
+    logger.info(f"User registered: {user_id}")
     log_api_request("POST", "/api/auth/register", user_id, 201, (time.time() - t0) * 1000)
     
     return AuthResponse(
@@ -112,7 +114,7 @@ def login(body: LoginRequest, db=Depends(get_db)):
     
     token = _create_token(user["id"], user["email"])
     
-    logger.info(f"User logged in: {body.email}")
+    logger.info("User logged in")
     log_api_request("POST", "/api/auth/login", user["id"], 200, (time.time() - t0) * 1000)
     
     return AuthResponse(

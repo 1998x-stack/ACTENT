@@ -3,7 +3,7 @@ import json
 import time
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from loguru import logger
 
 from routers.auth import get_current_user
@@ -24,23 +24,28 @@ SYSTEM_PROMPT = """你是一个任务分解专家。你的职责是将用户给�
 
 
 class PolishRequest(BaseModel):
-    task_title: str
-    task_description: str = ""
+    task_title: str = Field(min_length=1,max_length=2000)
+    task_description: str = Field("",max_length=2000)
     category: str = "other"
 
 
+class Suggestion(BaseModel):
+    text: str = Field(min_length=1,max_length=2000)
+    model_config = {"extra":"allow"}
+
+
 class PolishResponse(BaseModel):
-    subtasks: list[dict]
-    suggested_importance: int
-    suggested_urgency: int
+    subtasks: list[Suggestion] = Field(max_length=100)
+    suggested_importance: int = Field(ge=1,le=7)
+    suggested_urgency: int = Field(ge=0,le=12)
     suggested_category: str
     reasoning: str
 
 
 @router.post("/polish", response_model=PolishResponse)
 async def polish_task(body: PolishRequest, user=Depends(get_current_user)):
-    if not settings.deepseek_api_key:
-        raise HTTPException(503, "DeepSeek API Key 未配置")
+    if not settings.deepseek_api_key or not settings.deepseek_default_model:
+        raise HTTPException(503, "DeepSeek 密钥或模型未配置")
 
     user_prompt = f"""请将以下任务分解为原子子任务：
 
@@ -91,7 +96,7 @@ async def polish_task(body: PolishRequest, user=Depends(get_current_user)):
             suggested_category=result.get("suggested_category", body.category),
             reasoning=result.get("reasoning", ""),
         )
-    except json.JSONDecodeError:
-        raise HTTPException(503, "润色结果解析失败，请重试")
     except httpx.TimeoutException:
         raise HTTPException(503, "润色服务超时，请重试")
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError, httpx.RequestError):
+        raise HTTPException(503, "润色结果解析失败，请重试")

@@ -6,3 +6,5 @@ __pycache__/
 # Runtime database, logs, and audit events
 data/
 .vercel
+.env
+*.jwt-key

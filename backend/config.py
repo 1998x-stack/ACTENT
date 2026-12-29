@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     
     # DeepSeek
     deepseek_api_key: str = ""
-    deepseek_default_model: str = "deepseek-v4-flash"
+    deepseek_default_model: str = ""
     deepseek_api_url: str = "https://api.deepseek.com/v1/chat/completions"
     
     # Audit
@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     # Logs
     log_dir: str = str(Path(__file__).parent.parent / "data" / "logs")
     
-    # CORS (allow frontend from any origin in dev)
-    cors_origins: list[str] = ["*"]
+    # CORS (same origin by default)
+    cors_origins: list[str] = []
     
     class Config:
         env_file = ".env"
