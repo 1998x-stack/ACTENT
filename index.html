@@ -3,35 +3,48 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CEQTSimple — 任务四象限</title>
+  <title>ACTENT — 任务四象限</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="icon" href="favicon.ico">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
 
   <!-- Header -->
-  <header class="header">
+  <header class="header" hidden>
     <div class="header-left">
-      <span style="font-weight:700;font-size:16px;">CEQTSimple</span>
+      <strong class="brand">ACTENT</strong>
       <div class="view-switcher" id="viewSwitcher">
-        <button class="view-btn active" data-view="matrix">四象限</button>
-        <button class="view-btn" data-view="list">列表</button>
-        <button class="view-btn" data-view="profile">统计</button>
+        <button class="view-btn active" data-view="today">今日</button>
+        <button class="view-btn" data-view="matrix">四象限</button>
+        <button class="view-btn" data-view="plan">计划</button>
+        <button class="view-btn" data-view="focus">专注</button>
+        <button class="view-btn" data-view="profile">回顾</button>
       </div>
     </div>
     <div class="header-right">
-      <button class="theme-toggle" id="refreshBtn" title="刷新任务位置" style="font-size:18px;">🔄</button>
-      <button class="theme-toggle" id="themeToggle" title="切换主题">🌙</button>
-      <button class="workspace-badge" id="userBadge" title="用户">?</button>
+      <button class="theme-toggle" id="refreshBtn" aria-label="刷新任务位置" title="刷新任务位置" style="font-size:18px;">↻</button>
+      <button class="theme-toggle" id="themeToggle" aria-label="切换主题" title="切换主题">◐</button>
+      <button class="workspace-badge" id="userBadge" title="退出登录" aria-label="退出登录">?</button>
     </div>
   </header>
 
   <!-- Auth Modal (Login / Register) -->
   <div class="modal open" id="authModal">
+    <div class="welcome">
+      <div class="brand">ACTENT</div>
+      <h1 aria-label="Turn intention into action.">Turn intention into action.</h1>
+      <div id="orbit" aria-hidden="true"></div>
+    </div>
     <div class="modal-content">
+      <section id="transfer" hidden>
+        <h2>旧工作区</h2>
+        <label for="workspace">工作区名称</label>
+        <input id="workspace">
+        <button id="download" class="btn btn-secondary">导出此工作区</button>
+        <a href="http://127.0.0.1:8000/">打开本机 ACTENT 服务</a>
+      </section>
+      <div id="account">
+      <h2>进入个人空间</h2>
       <div class="view-switcher" id="authTabs" style="margin-bottom:20px;">
         <button class="view-btn active" data-tab="login">登录</button>
         <button class="view-btn" data-tab="register">注册</button>
@@ -64,14 +77,111 @@
           <button class="btn btn-primary" id="registerBtn">注册</button>
         </div>
       </div>
+      </div>
     </div>
   </div>
 
   <!-- Main Container -->
   <div class="container" id="mainContainer" style="display:none;">
+    <div class="actions">
+      <button id="listToggle" class="btn btn-secondary" hidden>列表</button>
+      <button id="newTask" class="btn btn-primary">＋ 新建任务</button>
+      <button id="undo" class="btn btn-secondary" hidden>撤销移动</button>
+      <button id="settings" class="btn btn-secondary">设置</button>
+      <dialog id="preferences">
+        <h2>个人设置</h2>
+        <p id="identity"></p>
+      <button id="import" class="btn btn-secondary">导入旧工作区</button>
+      <input type="file" id="legacyFile" accept=".json" hidden>
+      <button id="motion" class="btn btn-secondary">关闭动效</button>
+        <button id="export" class="btn btn-secondary">导出我的数据</button>
+        <button id="clearHistory" class="btn btn-danger">清除已结束的专注记录</button>
+        <button id="closeSettings" class="btn btn-primary">返回</button>
+      </dialog>
+    </div>
+    <section id="today">
+      <div class="date" id="date"></div>
+      <h2>今天，从哪一步开始？</h2>
+      <form id="capture" class="capture">
+        <input required maxlength="2000" id="quick" aria-label="快速记录" placeholder="记录一个想法或下一步行动…">
+        <button class="btn btn-primary">记录</button>
+      </form>
+      <p id="captureError" role="alert"></p>
+      <div class="day-grid">
+        <section>
+          <h3>下一步行动</h3>
+          <div id="recommendations" aria-live="polite"></div>
+        </section>
+        <aside>
+          <h3>今日容量</h3>
+          <div class="panel">
+            <label>可用时间（分钟）<input type="number" min="0" max="1440" id="capacity" placeholder="未设置"></label>
+            <label>预留缓冲（%）<input type="number" min="0" max="99" id="buffer" value="20"></label>
+            <progress id="load" max="1" value="0" aria-label="已安排时间占比"></progress>
+            <p id="budget"></p>
+          </div>
+          <div id="warnings"></div>
+        </aside>
+      </div>
+    </section>
+    <section id="plan" hidden>
+      <div class="date">意图规划</div>
+      <h2>你想实现什么？</h2>
+      <div id="editor" class="panel">
+        <label>意图<input id="goal" maxlength="2000" placeholder="例如，准备一次研究分享"></label>
+        <label>动机与约束<input id="why" maxlength="2000"></label>
+        <label>成功标准<input id="success" maxlength="2000"></label>
+        <div class="actions">
+          <select id="grain" aria-label="行动粒度"><option>适中</option><option>粗略</option><option>细致</option></select>
+          <button id="generate" class="btn btn-secondary">用 AI 生成建议</button>
+        </div>
+        <p id="assumptions"></p>
+        <h3>行动与依赖</h3>
+        <p>每行一项行动。前置编号用逗号隔开，估时可留空。</p>
+        <div id="steps"></div>
+        <div class="actions">
+          <button id="append" class="btn btn-secondary">＋ 添加行动</button>
+          <button id="preview" class="btn btn-primary">预览计划</button>
+        </div>
+      </div>
+      <div id="review" class="panel" hidden>
+        <h3 id="goalSummary"></h3>
+        <p>只新建选中的行动。未指定优先级时放在矩阵中心。确认后其余建议作废。</p>
+        <div id="choices"></div>
+        <div class="actions">
+          <button class="btn btn-secondary" id="reject">取消并返回编辑</button>
+          <button class="btn btn-primary" id="apply">确认创建</button>
+        </div>
+      </div>
+      <p role="alert" id="planError"></p>
+    </section>
+    <section id="focus" hidden>
+      <div class="date">专注</div>
+      <p id="noSession">暂无进行中的专注。请在今日行动中选择「开始」。</p>
+      <article class="panel" id="session" hidden>
+        <h2 id="focusTitle"></h2>
+        <p id="focusNext"></p><p id="focusCriteria"></p>
+        <div id="elapsed" role="timer"></div>
+        <label>恢复笔记（暂停、继续或结束时保存）<input id="resumeNote" maxlength="2000"></label>
+        <details>
+          <summary>遇到困难？</summary>
+          <select id="friction" aria-label="选择阻力">
+            <option>选择情况</option><option>不明确</option><option>太复杂</option><option>担心结果</option>
+            <option>精力不足</option><option>依赖阻塞</option>
+          </select>
+          <label>可选建议，不会更改计划<input id="suggestion"></label>
+        </details>
+        <div class="actions">
+          <button id="pause" class="btn btn-secondary">暂停</button>
+          <button id="finish" class="btn btn-primary">完成任务</button>
+          <button id="cancelSession" class="btn btn-secondary">结束专注</button>
+        </div>
+      </article>
+      <p id="focusError" role="alert"></p>
+    </section>
     <!-- Search & Filter -->
     <div class="search-bar">
-      <input type="text" id="searchInput" placeholder="搜索任务标题、描述、备注... (Ctrl+K)">
+      <input type="text" aria-label="搜索任务" id="searchInput" placeholder="搜索任务标题、描述、备注... (Ctrl+K)">
     </div>
     <div class="filter-chips" id="filterChips">
       <button class="filter-chip active" data-filter="all">全部</button>
@@ -93,7 +203,7 @@
         <div class="quadrant-label q2">重要紧急</div>
         <div class="quadrant-label q3">不重要不紧急</div>
         <div class="quadrant-label q4">不重要紧急</div>
-        <button class="add-button" id="addButton">+</button>
+        <button class="add-button" aria-label="在此新建任务" id="addButton">+</button>
         <div class="tooltip" id="tooltip"></div>
       </div>
     </div>
@@ -121,6 +231,7 @@
 
     <!-- Profile View -->
     <div class="profile-page" id="profileView">
+      <h2>回顾</h2><div class="panel" id="effort"></div>
       <div class="stats-grid" id="statsGrid"></div>
       <div class="chart-section">
         <div class="section-title">任务分类分布</div>
@@ -137,13 +248,33 @@
     </div>
   </div>
 
+  <dialog id="cluster">
+    <h2>同一位置的任务</h2>
+    <div id="clusterItems"></div>
+    <form method="dialog"><button class="btn btn-secondary">返回</button></form>
+  </dialog>
   <!-- Task Modal -->
-  <div class="modal" id="taskModal">
+  <div class="modal" id="taskModal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
     <div class="modal-content">
+      <p id="linkedGoal"></p>
       <div class="modal-header" id="taskModalTitle">添加新任务</div>
       <div class="form-group">
         <label for="taskTitle">任务标题 *</label>
         <input type="text" id="taskTitle" required>
+      </div>
+      <div class="form-group">
+        <label for="minutes">预计耗时（分钟，未知留空）</label>
+        <input id="minutes" type="number" min="1">
+        <label for="next">下一步</label><input id="next">
+        <label for="criteria">验收条件</label><input id="criteria">
+        <details>
+          <summary>行动线索与备选方案</summary>
+          <label for="cue">如果</label><input id="cue">
+          <label for="response">那么</label><input id="response">
+          <label for="obstacle">可能的障碍</label><input id="obstacle">
+          <label for="coping_plan">应对方式</label><input id="coping_plan">
+          <label for="alternative">备选方案</label><input id="alternative">
+        </details>
       </div>
       <div class="form-group">
         <label for="taskDesc">任务描述</label>
@@ -165,11 +296,11 @@
         <textarea id="taskNotes" placeholder="添加备注..."></textarea>
       </div>
       <div class="form-group">
-        <label>重要程度 <span class="slider-display" id="importanceDisplay">4星</span></label>
+        <label for="importanceSlider">重要程度 <span class="slider-display" id="importanceDisplay">4星</span></label>
         <input type="range" id="importanceSlider" min="1" max="7" value="4">
       </div>
       <div class="form-group">
-        <label>紧急程度 <span class="slider-display" id="urgencyDisplay">1天</span></label>
+        <label for="urgencySelect">紧急程度 <span class="slider-display" id="urgencyDisplay">1天</span></label>
         <select id="urgencySelect">
           <option value="0">1年</option><option value="1">半年</option><option value="2">3个月</option>
           <option value="3">1个月</option><option value="4">1周</option><option value="5">3天</option>
@@ -179,21 +310,24 @@
         </select>
       </div>
       <div class="form-group">
+        <label for="mode">紧急度来源</label>
+        <select id="mode"><option value="manual">手动设置</option><option value="auto">按截止时间计算</option></select>
         <label for="deadlineInput">截止时间</label>
         <input type="datetime-local" id="deadlineInput">
       </div>
       <div class="form-group">
-        <label>子任务</label>
+        <label for="subtaskInput">子任务</label>
         <ul class="subtask-list" id="subtaskList"></ul>
         <div class="subtask-add-row">
           <input type="text" id="subtaskInput" placeholder="添加子任务...">
-          <button class="btn btn-secondary" id="subtaskAddBtn">+</button>
+          <button class="btn btn-secondary" aria-label="添加子任务" id="subtaskAddBtn">+</button>
         </div>
       </div>
       <div class="form-group">
         <label for="reminderTime">提醒时间</label>
         <input type="datetime-local" id="reminderTime">
       </div>
+      <p role="alert" id="saveError"></p>
       <div class="button-group">
         <button class="btn btn-secondary" id="polishBtn" style="margin-right:auto;">✨ 润色</button>
         <button class="btn btn-secondary" id="taskCancelBtn">取消</button>
@@ -230,7 +364,7 @@
   </div>
 
   <!-- Scripts (dependency order) -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
   <script src="data.js"></script>
   <script src="app.js"></script>
 </body>
