@@ -1,5 +1,7 @@
 """FastAPI application entry point."""
-import uuid
+import os
+import secrets
+from fastapi.responses import FileResponse
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -20,7 +22,7 @@ logger = setup_logging()
 async def lifespan(app: FastAPI):
     """Startup and shutdown lifecycle."""
     # Startup
-    logger.info("Starting CEQTSimple backend...")
+    logger.info("Starting ACTENT backend...")
     
     # Ensure data directories exist
     Path(settings.database_path).parent.mkdir(parents=True, exist_ok=True)
@@ -28,8 +30,13 @@ async def lifespan(app: FastAPI):
     
     # Auto-generate JWT secret if not provided
     if not settings.jwt_secret:
-        settings.jwt_secret = uuid.uuid4().hex
-        logger.warning("JWT_SECRET not set, generated random secret")
+        key = Path(settings.database_path).with_suffix(".jwt-key")
+        if not key.exists():
+            with os.fdopen(os.open(key, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as f:
+                f.write(secrets.token_hex(32))
+        settings.jwt_secret = key.read_text().strip()
+    if len(settings.jwt_secret.encode()) < 32:
+        raise RuntimeError("JWT_SECRET requires at least 32 bytes")
     
     # Initialize database
     init_schema()
@@ -53,20 +60,38 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     app = FastAPI(
-        title="CEQTSimple API",
+        title="ACTENT API",
         version="0.1.0",
         lifespan=lifespan,
     )
     
-    # CORS — allow frontend from any origin in dev
+    # CORS — same origin by default
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_credentials=True,
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
     
+    from fastapi.exceptions import RequestValidationError
+    from starlette.exceptions import HTTPException as HTTPError
+    from fastapi.responses import JSONResponse
+    from http import HTTPStatus
+
+    @app.exception_handler(RequestValidationError)
+    @app.exception_handler(HTTPError)
+    async def problem(request, exc):
+        status = getattr(exc,"status_code",422)
+        title = HTTPStatus(status).phrase
+        return JSONResponse({"type":"about:blank","title":title,"status":status,
+            "detail":getattr(exc,"detail","请检查输入内容与取值范围"),
+            "code":HTTPStatus(status).name,"request_id":secrets.token_hex(12)},
+            status_code=status,headers=getattr(exc,"headers",None),media_type="application/problem+json")
+
+    from routers.focus import router as focus_router
+    app.include_router(focus_router)
+
     # Auth router
     from routers.auth import router as auth_router
     app.include_router(auth_router)
@@ -74,6 +99,10 @@ def create_app() -> FastAPI:
     # Task router
     from routers.tasks import router as tasks_router
     app.include_router(tasks_router)
+    from routers.planning import router as planning_router
+    app.include_router(planning_router)
+    from routers.bridge import router as bridge_router
+    app.include_router(bridge_router)
     
     # Polish router
     from routers.polish import router as polish_router
@@ -88,6 +117,19 @@ def create_app() -> FastAPI:
     async def health_check():
         return {"status": "ok", "version": "0.1.0"}
     
+    root = Path(__file__).resolve().parents[1]
+
+    @app.get("/", include_in_schema=False)
+    @app.get("/{asset}", include_in_schema=False)
+    def frontend(asset: str = "index.html"):
+        from fastapi import HTTPException
+        if asset not in {"index.html", "app.js", "data.js", "styles.css", "favicon.ico"}:
+            raise HTTPException(404)
+        return FileResponse(root / asset, headers={
+            "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'none'",
+            "Cache-Control": "no-store",
+        })
+
     return app
 
 
